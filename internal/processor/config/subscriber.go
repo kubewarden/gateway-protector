@@ -111,30 +111,47 @@ func (s *Subscriber) Run(ctx context.Context, onChange func(*Snapshot)) error {
 			return nil
 		}
 
-		if err := s.streamOnce(ctx, client, onChange); err != nil && ctx.Err() == nil {
+		delivered, err := s.streamOnce(ctx, client, onChange)
+		if err != nil && ctx.Err() == nil {
 			s.logger.ErrorContext(ctx, "Config stream disconnected, reconnecting",
 				slog.Any("error", err), slog.Duration("backoff", backoff))
 		}
 
+		wait, next := nextReconnectDelay(backoff, delivered)
+		backoff = next
+
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-time.After(backoff):
-		}
-
-		backoff *= 2
-		if backoff > maxBackoff {
-			backoff = maxBackoff
+		case <-time.After(wait):
 		}
 	}
 }
 
+// nextReconnectDelay returns the delay to wait before reconnecting and the
+// backoff to keep if that reconnect fails too. A stream that delivered a
+// configuration proves the controller is serving, so the delay restarts at
+// initialBackoff; otherwise the current backoff is used and doubled, capped at
+// maxBackoff.
+func nextReconnectDelay(backoff time.Duration, delivered bool) (wait, next time.Duration) {
+	if delivered {
+		return initialBackoff, initialBackoff
+	}
+
+	next = backoff * 2
+	if next > maxBackoff {
+		next = maxBackoff
+	}
+	return backoff, next
+}
+
 // streamOnce opens a single StreamConfig call, subscribes, and processes
-// snapshots until the stream ends (with an error, or ctx being done).
-func (s *Subscriber) streamOnce(ctx context.Context, client configstreamv1.ConfigStreamServiceClient, onChange func(*Snapshot)) error {
+// snapshots until the stream ends (with an error, or ctx being done). It
+// reports whether the stream delivered at least one configuration.
+func (s *Subscriber) streamOnce(ctx context.Context, client configstreamv1.ConfigStreamServiceClient, onChange func(*Snapshot)) (bool, error) {
 	stream, err := client.StreamConfig(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to open config stream: %w", err)
+		return false, fmt.Errorf("failed to open config stream: %w", err)
 	}
 
 	if err := stream.Send(&configstreamv1.StreamConfigRequest{
@@ -142,23 +159,28 @@ func (s *Subscriber) streamOnce(ctx context.Context, client configstreamv1.Confi
 			Subscribe: &configstreamv1.Subscribe{SubscriberId: s.subscriberID, SchemaVersion: SchemaVersion},
 		},
 	}); err != nil {
-		return fmt.Errorf("failed to send subscribe message: %w", err)
+		return false, fmt.Errorf("failed to send subscribe message: %w", err)
 	}
 
+	delivered := false
 	for {
 		resp, err := stream.Recv()
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				return nil
+				return delivered, nil
 			}
-			return fmt.Errorf("config stream receive failed: %w", err)
+			return delivered, fmt.Errorf("config stream receive failed: %w", err)
+		}
+
+		if resp.GetSnapshot() != nil {
+			delivered = true
 		}
 
 		ack := s.applySnapshot(ctx, resp.GetSnapshot(), onChange)
 		if err := stream.Send(&configstreamv1.StreamConfigRequest{
 			Message: &configstreamv1.StreamConfigRequest_Ack{Ack: ack},
 		}); err != nil {
-			return fmt.Errorf("failed to send config ack: %w", err)
+			return delivered, fmt.Errorf("failed to send config ack: %w", err)
 		}
 	}
 }
