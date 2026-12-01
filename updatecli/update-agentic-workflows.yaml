@@ -1,0 +1,6 @@
+policies:
+  - name: Update agentic workflows
+    config:
+      - ./updatecli.d/update-agentic-workflows.yaml
+    values:
+      - ./values.yaml
