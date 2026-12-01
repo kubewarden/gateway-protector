@@ -7,6 +7,8 @@ on:
         description: "Token to upload the coverage report to Codecov"
         required: false
   push:
+    branches:
+      - main
   pull_request:
 
 concurrency:
