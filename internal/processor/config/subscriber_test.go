@@ -39,9 +39,19 @@ type fakeConfigStreamServer struct {
 
 	snapshots chan *configstreamv1.ConfigSnapshot
 
-	mu         sync.Mutex
-	acks       []*configstreamv1.ConfigAck
-	subscribes []*configstreamv1.Subscribe
+	// resendLatest mirrors the real controller, which sends the current
+	// configuration immediately on subscribe: push then only stores the
+	// snapshot, and every stream sends it right after the Subscribe message.
+	resendLatest bool
+	// closeAfterResend ends each stream right after that initial snapshot,
+	// emulating a controller that goes away once it has served its config.
+	closeAfterResend bool
+	latest           *configstreamv1.ConfigSnapshot
+
+	mu             sync.Mutex
+	acks           []*configstreamv1.ConfigAck
+	subscribes     []*configstreamv1.Subscribe
+	subscribeTimes []time.Time
 }
 
 func newFakeConfigStreamServer() *fakeConfigStreamServer {
@@ -49,6 +59,12 @@ func newFakeConfigStreamServer() *fakeConfigStreamServer {
 }
 
 func (f *fakeConfigStreamServer) push(snapshot *configstreamv1.ConfigSnapshot) {
+	if f.resendLatest {
+		f.mu.Lock()
+		f.latest = snapshot
+		f.mu.Unlock()
+		return
+	}
 	f.snapshots <- snapshot
 }
 
@@ -76,7 +92,18 @@ func (f *fakeConfigStreamServer) StreamConfig(stream configstreamv1.ConfigStream
 
 	f.mu.Lock()
 	f.subscribes = append(f.subscribes, initial.GetSubscribe())
+	f.subscribeTimes = append(f.subscribeTimes, time.Now())
+	latest := f.latest
 	f.mu.Unlock()
+
+	if f.resendLatest && latest != nil {
+		if err := stream.Send(&configstreamv1.StreamConfigResponse{Snapshot: latest}); err != nil {
+			return err
+		}
+		if f.closeAfterResend {
+			return nil
+		}
+	}
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -113,7 +140,11 @@ func (f *fakeConfigStreamServer) StreamConfig(stream configstreamv1.ConfigStream
 func startTestSubscriber(t *testing.T) (*Subscriber, *fakeConfigStreamServer) {
 	t.Helper()
 
-	server := newFakeConfigStreamServer()
+	return startTestSubscriberWithFake(t, newFakeConfigStreamServer())
+}
+
+func startTestSubscriberWithFake(t *testing.T, server *fakeConfigStreamServer) (*Subscriber, *fakeConfigStreamServer) {
+	t.Helper()
 
 	lis := bufconn.Listen(subscriberTestBufSize)
 	grpcServer := grpc.NewServer()
@@ -328,4 +359,62 @@ func TestSubscriberForwardsCompileOptionsToCompile(t *testing.T) {
 	require.NotNil(t, interruption)
 
 	assert.Contains(t, buf.String(), `[id "1000"]`)
+}
+
+func TestNextReconnectDelay(t *testing.T) {
+	tests := []struct {
+		name      string
+		backoff   time.Duration
+		delivered bool
+		wantWait  time.Duration
+		wantNext  time.Duration
+	}{
+		{"first failure waits initial backoff", initialBackoff, false, initialBackoff, 2 * time.Second},
+		{"failure doubles the backoff", 4 * time.Second, false, 4 * time.Second, 8 * time.Second},
+		{"doubling is capped at max backoff", 16 * time.Second, false, 16 * time.Second, maxBackoff},
+		{"an exhausted backoff stays capped", maxBackoff, false, maxBackoff, maxBackoff},
+		{"a delivered config resets the wait", maxBackoff, true, initialBackoff, initialBackoff},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			wait, next := nextReconnectDelay(tt.backoff, tt.delivered)
+			assert.Equal(t, tt.wantWait, wait)
+			assert.Equal(t, tt.wantNext, next)
+		})
+	}
+}
+
+// TestSubscriberResetsBackoffAfterDeliveredConfig is a regression test for the
+// reconnect backoff never resetting: once the controller has served a config,
+// the next reconnect must wait initialBackoff rather than an ever-growing one.
+func TestSubscriberResetsBackoffAfterDeliveredConfig(t *testing.T) {
+	server := newFakeConfigStreamServer()
+	server.resendLatest = true
+	server.closeAfterResend = true
+	subscriber, _ := startTestSubscriberWithFake(t, server)
+
+	server.push(&configstreamv1.ConfigSnapshot{Version: "v1", ConfigJson: []byte(validConfigJSON)})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	go func() { _ = subscriber.Run(ctx, func(*Snapshot) {}) }()
+
+	require.Eventually(t, func() bool {
+		server.mu.Lock()
+		defer server.mu.Unlock()
+		return len(server.subscribeTimes) >= 4
+	}, 15*time.Second, 10*time.Millisecond, "expected the subscriber to reconnect several times")
+
+	server.mu.Lock()
+	times := append([]time.Time(nil), server.subscribeTimes...)
+	server.mu.Unlock()
+
+	// Every stream delivers a config, so the gap between the third and the
+	// fourth stream is one initial backoff. Without the reset it would have
+	// grown to 4 seconds by then.
+	gap := times[3].Sub(times[2])
+	assert.GreaterOrEqual(t, gap, initialBackoff/2)
+	assert.Less(t, gap, 3*initialBackoff,
+		"reconnect after a delivered config waited %v, expected about %v", gap, initialBackoff)
 }
