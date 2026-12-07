@@ -28,7 +28,7 @@ local_resource(
 # https://agentgateway.dev/docs/kubernetes/latest/install/helm/ - first the
 # CRDs (AgentgatewayPolicy, AgentgatewayBackend, AgentgatewayParameters),
 # then the control plane itself.
-agentgateway_version = "v1.7.0"
+agentgateway_version = "v1.8.1"
 
 load("ext://helm_resource", "helm_resource")
 helm_resource(
