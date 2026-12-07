@@ -40,7 +40,7 @@ var (
 	// agentgatewayVersion is pinned to match the Tiltfile, so the installed
 	// control plane matches what this test suite was written against. The
 	// Gateway API version comes from go.mod instead, see gatewayAPIVersion.
-	agentgatewayVersion = "v1.7.0"
+	agentgatewayVersion = "v1.8.1"
 	agentgatewayNS      = "agentgateway-system"
 )
 
