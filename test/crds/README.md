@@ -4,7 +4,7 @@
 `AgentgatewayPolicy` CRD from
 `github.com/agentgateway/agentgateway`
 (`controller/install/helm/agentgateway-crds/templates/agentgateway.dev_agentgatewaypolicies.yaml`)
-at release `v1.7.0`.
+at release `v1.8.1`.
 The "Update agentgateway" workflow replaces it with the CRD of each new
 agentgateway release, together with the agentgateway version that the e2e
 suites and the Tiltfile use. It is installed
