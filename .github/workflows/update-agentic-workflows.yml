@@ -20,11 +20,11 @@ jobs:
           persist-credentials: false
 
       - name: Install Updatecli in the runner
-        uses: updatecli/updatecli-action@8aa7bec31d6463e47c947f06c6b1df7dba276e07 # v3.11.0
+        uses: updatecli/updatecli-action@31fd7444d8787ff461dc389ce9e89eb71a187ee3 # v3.12.0
 
       # The action only installs the gh CLI extension. "latest" is the latest stable release
       - name: Install the gh-aw extension
-        uses: github/gh-aw/actions/setup-cli@399a445fe2d8926c616b54b1b82a16b5b2be4445 # v1.2.2
+        uses: github/gh-aw/actions/setup-cli@6f07959bbeab37750e2a2f64e660a4277f95448f # v1.4.3
         with:
           version: latest
 
