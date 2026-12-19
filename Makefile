@@ -9,7 +9,7 @@ ENVTEST_K8S_VERSION ?= $(shell go list -m -f '{{.Version}}' k8s.io/api | sed -E 
 # renovate: datasource=github-releases depName=losisin/helm-values-schema-json
 HELM_VALUES_SCHEMA_JSON_VERSION := v2.6.1
 # renovate: datasource=github-releases depName=golangci/golangci-lint
-GOLANGCI_LINT_VERSION ?= v2.15.0
+GOLANGCI_LINT_VERSION ?= v2.16.0
 # renovate: datasource=github-releases depName=bufbuild/buf
 BUF_VERSION ?= v1.75.0
 
