@@ -8,7 +8,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/e2e-framework/klient/k8s"
 	"sigs.k8s.io/e2e-framework/klient/wait"
 	"sigs.k8s.io/e2e-framework/klient/wait/conditions"
@@ -54,14 +53,14 @@ func selectionBackendRefs() []gatewayv1.HTTPBackendRef {
 		BackendRef: gatewayv1.BackendRef{
 			BackendObjectReference: gatewayv1.BackendObjectReference{
 				Name: gatewayv1.ObjectName(httpbinDeploymentName),
-				Port: ptr.To(gatewayv1.PortNumber(8000)),
+				Port: new(gatewayv1.PortNumber(8000)),
 			},
 		},
 	}}
 }
 
 func selectionPathPrefix(value string) *gatewayv1.HTTPPathMatch {
-	return &gatewayv1.HTTPPathMatch{Type: ptr.To(gatewayv1.PathMatchPathPrefix), Value: new(value)}
+	return &gatewayv1.HTTPPathMatch{Type: new(gatewayv1.PathMatchPathPrefix), Value: new(value)}
 }
 
 // selectionCatchAllRoute is an HTTPRoute with one unnamed catch-all rule
@@ -143,12 +142,12 @@ func TestWAFPolicySelection(t *testing.T) {
 					Hostnames: []gatewayv1.Hostname{selectionHost},
 					Rules: []gatewayv1.HTTPRouteRule{
 						{
-							Name:        ptr.To(gatewayv1.SectionName("health")),
+							Name:        new(gatewayv1.SectionName("health")),
 							Matches:     []gatewayv1.HTTPRouteMatch{{Path: selectionPathPrefix("/anything/health")}},
 							BackendRefs: selectionBackendRefs(),
 						},
 						{
-							Name: ptr.To(gatewayv1.SectionName("beta")),
+							Name: new(gatewayv1.SectionName("beta")),
 							Matches: []gatewayv1.HTTPRouteMatch{{
 								Path:    selectionPathPrefix("/anything/api"),
 								Headers: []gatewayv1.HTTPHeaderMatch{{Name: "x-beta", Value: "1"}},
