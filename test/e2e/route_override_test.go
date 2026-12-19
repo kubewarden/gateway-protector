@@ -8,7 +8,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/e2e-framework/klient/k8s"
 	"sigs.k8s.io/e2e-framework/klient/wait"
 	"sigs.k8s.io/e2e-framework/klient/wait/conditions"
@@ -69,10 +68,10 @@ func TestWAFPolicyRouteOverride(t *testing.T) {
 					Hostnames: []gatewayv1.Hostname{gatewayv1.Hostname(routeOverrideHost)},
 					Rules: []gatewayv1.HTTPRouteRule{
 						{
-							Name: ptr.To(gatewayv1.SectionName("get")),
+							Name: new(gatewayv1.SectionName("get")),
 							Matches: []gatewayv1.HTTPRouteMatch{{
 								Path: &gatewayv1.HTTPPathMatch{
-									Type:  ptr.To(gatewayv1.PathMatchExact),
+									Type:  new(gatewayv1.PathMatchExact),
 									Value: new("/get"),
 								},
 							}},
@@ -80,16 +79,16 @@ func TestWAFPolicyRouteOverride(t *testing.T) {
 								BackendRef: gatewayv1.BackendRef{
 									BackendObjectReference: gatewayv1.BackendObjectReference{
 										Name: gatewayv1.ObjectName(httpbinDeploymentName),
-										Port: ptr.To(gatewayv1.PortNumber(8000)),
+										Port: new(gatewayv1.PortNumber(8000)),
 									},
 								},
 							}},
 						},
 						{
-							Name: ptr.To(gatewayv1.SectionName("status")),
+							Name: new(gatewayv1.SectionName("status")),
 							Matches: []gatewayv1.HTTPRouteMatch{{
 								Path: &gatewayv1.HTTPPathMatch{
-									Type:  ptr.To(gatewayv1.PathMatchPathPrefix),
+									Type:  new(gatewayv1.PathMatchPathPrefix),
 									Value: new("/status"),
 								},
 							}},
@@ -97,7 +96,7 @@ func TestWAFPolicyRouteOverride(t *testing.T) {
 								BackendRef: gatewayv1.BackendRef{
 									BackendObjectReference: gatewayv1.BackendObjectReference{
 										Name: gatewayv1.ObjectName(httpbinDeploymentName),
-										Port: ptr.To(gatewayv1.PortNumber(8000)),
+										Port: new(gatewayv1.PortNumber(8000)),
 									},
 								},
 							}},
@@ -146,7 +145,7 @@ func TestWAFPolicyRouteOverride(t *testing.T) {
 							Kind:        "HTTPRoute",
 							Name:        routeOverrideRouteName,
 							Namespace:   routeOverrideNamespace,
-							SectionName: ptr.To(gatewayv1.SectionName("get")),
+							SectionName: new(gatewayv1.SectionName("get")),
 						},
 						Engine:        v1alpha1.WAFEngineSpec{Mode: v1alpha1.WAFEngineModeOff},
 						ParanoiaLevel: 1,
