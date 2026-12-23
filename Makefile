@@ -11,7 +11,7 @@ HELM_VALUES_SCHEMA_JSON_VERSION := v2.6.1
 # renovate: datasource=github-releases depName=golangci/golangci-lint
 GOLANGCI_LINT_VERSION ?= v2.15.0
 # renovate: datasource=github-releases depName=bufbuild/buf
-BUF_VERSION ?= v1.75.0
+BUF_VERSION ?= v1.76.0
 
 CONTROLLER_GEN ?= go run sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_TOOLS_VERSION)
 ENVTEST ?= go run sigs.k8s.io/controller-runtime/tools/setup-envtest@$(ENVTEST_VERSION)

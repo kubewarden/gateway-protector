@@ -8,7 +8,7 @@ processor:
 render:
   # Version of Kubernetes to use when generating links to Kubernetes API documentation.
   # renovate: datasource=github-releases depName=kubernetes/kubernetes extractVersion=^v(?<version>\d+\.\d+)\.\d+$
-  kubernetesVersion: "1.37"
+  kubernetesVersion: "1.38"
   # Gateway API types that the API uses but does not define. Without these
   # entries, the generator links to sections that do not exist. The links
   # point to the main branch of the Gateway API reference, so they do not
