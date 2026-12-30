@@ -15,7 +15,7 @@ BUF_VERSION ?= v1.75.0
 
 CONTROLLER_GEN ?= go run sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_TOOLS_VERSION)
 ENVTEST ?= go run sigs.k8s.io/controller-runtime/tools/setup-envtest@$(ENVTEST_VERSION)
-HELM_SCHEMA ?= go run github.com/losisin/helm-values-schema-json/v2@$(HELM_VALUES_SCHEMA_JSON_VERSION)
+HELM_SCHEMA ?= go run github.com/losisin/helm-values-schema-json/v3@$(HELM_VALUES_SCHEMA_JSON_VERSION)
 
 ## Location to install dependencies to. Declared this early (rather than in
 ## the "##@ Dependencies" section below, where the rest of the tooling setup
